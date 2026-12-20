@@ -1,0 +1,131 @@
+services:
+  producer:
+    build: ./services/producer
+    environment:
+      DATABASE_URL: postgresql://observability:observability@postgres:5432/observability
+      RABBITMQ_URL: amqp://observability:observability@rabbitmq:5672/
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    build: ./services/worker
+    environment:
+      DATABASE_URL: postgresql+psycopg://observability:observability@postgres:5432/observability
+      RABBITMQ_URL: amqp://observability:observability@rabbitmq:5672/
+      PROCESSING_DELAY_MS: "${PROCESSING_DELAY_MS:-1000}"
+    ports:
+      - "9101:9101"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: observability
+      POSTGRES_USER: observability
+      POSTGRES_PASSWORD: observability
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: observability
+      RABBITMQ_DEFAULT_PASS: observability
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  stats-exporter:
+    build: ./services/stats-exporter
+    environment:
+      STATS_URL: http://producer:8080/internal/stats
+    ports:
+      - "127.0.0.1:9102:9102"
+    depends_on:
+      - producer
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.18.1
+    environment:
+      DATA_SOURCE_NAME: postgresql://observability:observability@postgres:5432/observability?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  node-exporter:
+    image: prom/node-exporter:v1.10.2
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/host/root
+      - --collector.filesystem.mount-points-include=^/var/lib/docker$$
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/lib/docker:/host/root/var/lib/docker:ro
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.55.1
+    cgroup: host
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=5s
+    volumes:
+      - /sys:/sys:ro
+      - /proc:/rootfs/proc:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - type: bind
+        source: /run/containerd/containerd.sock
+        target: /run/containerd/containerd.sock
+        read_only: true
+        bind:
+          create_host_path: false
+
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - victoriametrics
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.122.0
+    command: ["-storageDataPath=/storage"]
+    ports:
+      - "127.0.0.1:8428:8428"
+    volumes:
+      - victoriametrics_data:/storage
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  prometheus_data:
+  victoriametrics_data:

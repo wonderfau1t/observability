@@ -1,0 +1,35 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+
+remote_write:
+  - url: http://victoriametrics:8428/api/v1/write
+
+scrape_configs:
+  - job_name: producer
+    static_configs:
+      - targets: ["producer:8080"]
+
+  - job_name: worker
+    static_configs:
+      - targets: ["worker:9101"]
+
+  - job_name: stats-exporter
+    static_configs:
+      - targets: ["stats-exporter:9102"]
+
+  - job_name: node_exporter
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: postgres_exporter
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["rabbitmq:15692"]
