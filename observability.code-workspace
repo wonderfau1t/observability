@@ -1,8 +1,8 @@
 {
     "folders": [
-        { "name": "Сервис заказов", "path": "services/producer"},
-        { "name": "Обработчик заказов", "path": "services/worker"},
-        { "name": "Экспортёр статистики", "path": "services/stats-exporter"},
-        { "name": "Наблюдаемость", "path": "."}
+        { "name": "Producer", "path": "services/producer"},
+        { "name": "Worker", "path": "services/worker"},
+        { "name": "Exporter", "path": "services/stats-exporter"},
+        { "name": "Observability", "path": "."}
     ]
 }

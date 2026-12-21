@@ -2,7 +2,7 @@ services:
   producer:
     build: ./services/producer
     environment:
-      DATABASE_URL: postgresql://observability:observability@postgres:5432/observability
+      DATABASE_URL: postgresql+psycopg://observability:observability@postgres:5432/observability
       RABBITMQ_URL: amqp://observability:observability@rabbitmq:5672/
     ports:
       - "8080:8080"
@@ -65,7 +65,7 @@ services:
     environment:
       STATS_URL: http://producer:8080/internal/stats
     ports:
-      - "127.0.0.1:9102:9102"
+      - "9102:9102"
     depends_on:
       - producer
 
@@ -109,7 +109,7 @@ services:
   prometheus:
     image: prom/prometheus:v3.5.1
     ports:
-      - "127.0.0.1:9090:9090"
+      - "9090:9090"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
@@ -120,7 +120,7 @@ services:
     image: victoriametrics/victoria-metrics:v1.122.0
     command: ["-storageDataPath=/storage"]
     ports:
-      - "127.0.0.1:8428:8428"
+      - "8428:8428"
     volumes:
       - victoriametrics_data:/storage
 
