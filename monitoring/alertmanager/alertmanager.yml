@@ -1,0 +1,20 @@
+route:
+  receiver: telegram
+  group_by: [alertname]
+  group_wait: 5s
+  group_interval: 15s
+  repeat_interval: 4h
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /run/secrets/telegram_token
+        chat_id_file: /run/secrets/telegram_chat_id
+        send_resolved: true
+        parse_mode: HTML
+        message: |-
+          {{ range .Alerts }}{{ if eq .Status "firing" }}🔴 <b>FIRING · {{ .Labels.alertname }}</b>
+          {{ .Annotations.summary }}
+          {{ .Annotations.description }}{{ else }}🟢 <b>RESOLVED · {{ .Labels.alertname }}</b>
+          {{ .Annotations.recovery }}{{ end }}
+          {{ end }}

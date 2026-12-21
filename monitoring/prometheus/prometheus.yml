@@ -33,3 +33,11 @@ scrape_configs:
   - job_name: rabbitmq
     static_configs:
       - targets: ["rabbitmq:15692"]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]

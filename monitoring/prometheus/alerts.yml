@@ -1,0 +1,36 @@
+groups:
+  - name: orders
+    interval: 5s
+    rules:
+      - alert: WorkerSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(shop_order_processing_duration_seconds_bucket{job="worker"}[5m])
+          )) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Медленная обработка заказов"
+          description: "В течение двух минут p95 времени обработки превышает 5 с."
+          recovery: "Условие оповещения о медленной обработке заказов больше не выполняется."
+
+      - alert: RabbitQueueHigh
+        expr: sum(rabbitmq_queue_messages_ready{job="rabbitmq"}) > 20
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "В RabbitMQ растёт очередь"
+          description: "Более 20 сообщений ожидают обработки в течение двух минут."
+          recovery: "Оповещение о накоплении сообщений в RabbitMQ снято."
+
+      - alert: ApiDown
+        expr: up{job="producer"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Producer недоступен"
+          description: "Prometheus не может получить метрики Producer в течение минуты."
+          recovery: "Prometheus снова получает метрики Producer."

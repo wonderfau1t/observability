@@ -1,0 +1,50 @@
+rule_files:
+  - alerts.yml
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'rabbitmq_queue_messages_ready{job="rabbitmq"}'
+        values: '20x24 21x24 0'
+      - series: 'up{job="producer"}'
+        values: '0x12 1x37'
+    promql_expr_test:
+      - eval_time: 55s
+        expr: ALERTS{alertname="ApiDown",alertstate="firing"}
+        exp_samples: []
+      - eval_time: 1m
+        expr: ALERTS{alertname="ApiDown",alertstate="firing"}
+        exp_samples:
+          - labels: 'ALERTS{alertname="ApiDown",alertstate="firing",job="producer",severity="critical"}'
+            value: 1
+      - eval_time: 2m
+        expr: ALERTS
+        exp_samples: []
+      - eval_time: 4m
+        expr: ALERTS{alertname="RabbitQueueHigh",alertstate="firing"}
+        exp_samples: []
+      - eval_time: 4m5s
+        expr: ALERTS{alertname="RabbitQueueHigh",alertstate="firing"}
+        exp_samples:
+          - labels: 'ALERTS{alertname="RabbitQueueHigh",alertstate="firing",severity="warning"}'
+            value: 1
+      - eval_time: 4m10s
+        expr: ALERTS
+        exp_samples: []
+  - interval: 5s
+    input_series:
+      - series: 'shop_order_processing_duration_seconds_bucket{job="worker",le="5"}'
+        values: '0x26'
+      - series: 'shop_order_processing_duration_seconds_bucket{job="worker",le="10"}'
+        values: '0+1x26'
+      - series: 'shop_order_processing_duration_seconds_bucket{job="worker",le="+Inf"}'
+        values: '0+1x26'
+    promql_expr_test:
+      - eval_time: 2m
+        expr: ALERTS{alertname="WorkerSlow",alertstate="firing"}
+        exp_samples: []
+      - eval_time: 2m5s
+        expr: ALERTS{alertname="WorkerSlow",alertstate="firing"}
+        exp_samples:
+          - labels: 'ALERTS{alertname="WorkerSlow",alertstate="firing",severity="warning"}'
+            value: 1
