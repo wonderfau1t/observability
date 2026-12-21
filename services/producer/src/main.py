@@ -6,7 +6,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from api import api_router
-from api.metrics import install_http_metrics
+from api.metrics import install_http_middleware
 from database import engine
 from settings import settings
 
@@ -23,7 +23,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
-install_http_metrics(app)
+install_http_middleware(app)
 app.include_router(api_router)
 
 
@@ -32,6 +32,8 @@ async def main():
         app=app,
         host="0.0.0.0",
         port=settings.app.PRODUCER_PORT,
+        access_log=False,
+        log_level="warning",
     )
     uvicorn_server = uvicorn.Server(uvicorn_config)
 

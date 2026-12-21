@@ -1,9 +1,9 @@
 import asyncio
 import json
-import logging
 import os
 import signal
 from time import perf_counter
+from uuid import uuid4
 
 import aio_pika
 from aio_pika.abc import AbstractIncomingMessage
@@ -11,9 +11,9 @@ from prometheus_client import Histogram, start_http_server
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from logger import log_event
 from models import Order
 
-logger = logging.getLogger(__name__)
 ORDER_PROCESSING_DURATION = Histogram(
     "shop_order_processing_duration_seconds",
     "Время от получения сообщения до сохранения статуса DONE",
@@ -50,9 +50,15 @@ async def handle_message(
 ) -> None:
     started = perf_counter()
     async with message.process(requeue=True):
-        order_id = json.loads(message.body)["order_id"]
+        payload = json.loads(message.body)
+        order_id = payload["order_id"]
+        identifiers = {"order_id": order_id, "request_id": payload.get("request_id") or str(uuid4())}
+        log_event("message_received", **identifiers, queue=message.routing_key)
+        log_event("processing_started", **identifiers)
         if await process_order(order_id, delay, sessions):
-            ORDER_PROCESSING_DURATION.observe(perf_counter() - started)
+            duration = perf_counter() - started
+            ORDER_PROCESSING_DURATION.observe(duration)
+            log_event("processing_finished", **identifiers, duration_ms=round(duration * 1000, 3))
 
 
 async def main() -> None:
@@ -80,11 +86,7 @@ async def main() -> None:
             async with queue.iterator() as messages:
                 metrics_server, metrics_thread = start_http_server(9101)
                 try:
-                    logger.info(
-                        "Читаю очередь %s с задержкой обработки %d мс",
-                        queue_name,
-                        delay_ms,
-                    )
+                    log_event("worker_started", queue=queue_name, delay_ms=delay_ms)
                     async for message in messages:
                         await handle_message(message, delay_ms / 1000, sessions)
                 finally:
@@ -97,5 +99,4 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
     asyncio.run(main())

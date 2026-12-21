@@ -1,0 +1,13 @@
+filebeat.inputs:
+  - type: filestream
+    id: orders-stdout
+    paths:
+      - /var/lib/docker/containers/*/*-json.log
+    parsers:
+      - container:
+          format: docker
+          stream: stdout
+    include_lines: ['^\{"timestamp":.*"service": "(api|worker)", "event":']
+
+output.logstash:
+  hosts: ["logstash:5044"]

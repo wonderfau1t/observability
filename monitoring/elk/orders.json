@@ -1,0 +1,24 @@
+{
+  "index_patterns": ["orders-logs-*"],
+  "template": {
+    "settings": { "number_of_replicas": 0 },
+    "mappings": {
+      "properties": {
+        "timestamp": { "type": "date_nanos" },
+        "@timestamp": { "type": "date" },
+        "level": { "type": "keyword" },
+        "service": { "type": "keyword" },
+        "event": { "type": "keyword" },
+        "request_id": { "type": "keyword" },
+        "order_id": { "type": "long" },
+        "duration_ms": { "type": "double" },
+        "amount": { "type": "double" },
+        "items_count": { "type": "integer" },
+        "method": { "type": "keyword" },
+        "route": { "type": "keyword" },
+        "queue": { "type": "keyword" },
+        "status": { "type": "integer" }
+      }
+    }
+  }
+}

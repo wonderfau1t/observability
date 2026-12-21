@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from database import Session
+from logger import log_event
 from models import Order
 from settings import settings
 
@@ -58,8 +59,12 @@ async def create_order(order: OrderCreate, request: Request) -> OrderResponse:
         await session.flush()
         response = OrderResponse.model_validate(record)
 
+    identifiers = {"order_id": response.id, "request_id": request.state.request_id}
+    log_event(
+        "order_created", **identifiers, amount=float(order.amount), items_count=order.items_count
+    )
     message = Message(
-        body=json.dumps({"order_id": response.id}).encode(),
+        body=json.dumps(identifiers).encode(),
         content_type="application/json",
         delivery_mode=DeliveryMode.PERSISTENT,
     )
@@ -68,5 +73,6 @@ async def create_order(order: OrderCreate, request: Request) -> OrderResponse:
             message, routing_key=settings.app.ORDERS_QUEUE, mandatory=True
         )
 
+    log_event("message_sent", **identifiers, queue=settings.app.ORDERS_QUEUE)
     ORDERS_CREATED.inc()
     return response

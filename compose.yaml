@@ -60,6 +60,56 @@ services:
       timeout: 5s
       retries: 12
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.8
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms768m -Xmx768m"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=2s"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.19.8
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      TELEMETRY_ENABLED: "false"
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.19.8
+    environment:
+      LS_JAVA_OPTS: "-Xms384m -Xmx384m"
+      XPACK_MONITORING_ENABLED: "false"
+    volumes:
+      - ./monitoring/elk/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ./monitoring/elk/orders.json:/usr/share/logstash/config/orders.json:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.19.8
+    user: root
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ./monitoring/elk/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - filebeat_data:/usr/share/filebeat/data
+    depends_on:
+      - logstash
+
   stats-exporter:
     build: ./services/stats-exporter
     environment:
@@ -129,3 +179,5 @@ volumes:
   rabbitmq_data:
   prometheus_data:
   victoriametrics_data:
+  elasticsearch_data:
+  filebeat_data:
